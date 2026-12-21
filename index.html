@@ -35,10 +35,14 @@
   button:hover:enabled, .upload:hover { background: rgb(245 244 239 / .16); }
   :disabled { opacity: .45; cursor: default; }
   :focus-visible, .upload:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-  #play { width: 44px; height: 44px; padding: 0; background: var(--clay); border: 0; color: #191918; }
-  #play:hover:enabled { background: #E58B6D; }
+  #play { width: 44px; height: 44px; padding: 0; background: var(--clay); border: 0;
+    color: #191918; color: oklch(from var(--clay) round(1.1 - l) 0 0); /* black or white icon, whichever shows on the chosen color */ }
+  #play:hover:enabled { background: var(--clay); filter: brightness(1.12); }
   svg { width: 20px; height: 20px; fill: currentColor; }
   .upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #tint { width: 40px; height: 40px; padding: 4px; background: none; border: 1px solid rgb(245 244 239 / .14); border-radius: 12px; cursor: pointer; }
+  #controls { flex-wrap: wrap; }
+  #loop[aria-pressed=true] { color: #191918; background: var(--ink); }
   #disco[aria-pressed=true] { color: #191918; border-color: transparent; background: linear-gradient(90deg, #ff7ac6, #ffd166, #6bf5c0, #7ab8ff); }
 
   body.dragging::after {
@@ -60,9 +64,11 @@
       <span id="time">0:00 / 0:00</span>
     </div>
   </div>
-  <div class="row">
+  <div class="row" id="controls">
     <label class="upload">Upload MP3<input id="file" type="file" accept=".mp3,audio/mpeg"></label>
     <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" title="Volume">
+    <button id="loop" aria-pressed="false">Loop</button>
+    <input id="tint" type="color" value="#d97757" autocomplete="off" aria-label="Color" title="Color">
     <button id="disco" aria-pressed="false">Disco Mode</button>
   </div>
 </main>
@@ -149,6 +155,12 @@ $('play').onclick = () => audio.paused ? play() : audio.pause();
 $('seek').oninput = e => { audio.currentTime = e.target.value; };
 $('volume').oninput = e => { if (gain) gain.gain.value = e.target.value; };
 $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+$('loop').onclick = () => { audio.loop = !audio.loop; $('loop').setAttribute('aria-pressed', audio.loop); };
+$('tint').oninput = e => {
+  tint = e.target.value.match(/\w\w/g).map(h => parseInt(h, 16)).join(' ');
+  halos.clear();
+  document.documentElement.style.setProperty('--clay', e.target.value);
+};
 $('disco').onclick = () => { disco = !disco; $('disco').setAttribute('aria-pressed', disco); };
 
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
@@ -165,11 +177,11 @@ const LOGO = new Path2D('m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.23
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const BEAT_GAP = 0.34; // seconds; keeps disco pulses under 3 flashes per second
 
-let W = 0, H = 0, last = 0, disco = false, hue = 0;
+let W = 0, H = 0, last = 0, disco = false, hue = 0, tint = '217 119 87';
 let level = 0, bass = 0, bassAvg = 0, beat = 0, sinceBeat = 1, live = 0;
 let logos = [], bars = [];
 
-const color = (h, a = 1) => disco ? `hsl(${h} 95% 64% / ${a})` : `rgb(217 119 87 / ${a})`;
+const color = (h, a = 1) => disco ? `hsl(${h} 95% 64% / ${a})` : `rgb(${tint} / ${a})`;
 
 function radial(x, y, r0, r1, stops) {
   const gradient = g.createRadialGradient(x, y, r0, x, y, r1);
