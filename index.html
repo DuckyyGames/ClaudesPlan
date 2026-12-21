@@ -164,6 +164,18 @@ $('tint').oninput = e => {
 };
 $('disco').onclick = () => { disco = !disco; $('disco').setAttribute('aria-pressed', disco); };
 
+// Space plays/pauses, but a control reached with Tab keeps its own Space action.
+// Tracked by hand: browsers mark a clicked button :focus-visible as soon as any key is pressed.
+let tabbed = false;
+addEventListener('pointerdown', () => { tabbed = false; });
+addEventListener('keydown', e => {
+  if (e.code === 'Tab') tabbed = true;
+  if (e.code !== 'Space' || tabbed && e.target.matches('button, [type=file], [type=color]')) return;
+  e.preventDefault();
+  if (!tabbed) e.target.blur();
+  if (!e.repeat) $('play').click();
+});
+
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
 addEventListener('drop', e => {
