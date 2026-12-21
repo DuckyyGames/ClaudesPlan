@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Rain</title>
+<style>
+  :root { color-scheme: dark; --clay: #D97757; --ink: #F5F4EF; --muted: #B5B2A8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #191918; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+  #bar {
+    position: fixed; left: 50%; bottom: calc(60px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    width: min(860px, calc(100% - 24px)); padding: 12px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    background: rgb(31 30 29 / .74); border: 1px solid rgb(245 244 239 / .12); border-radius: 20px;
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgb(0 0 0 / .4);
+  }
+  #info { flex: 1 1 180px; min-width: 0; }
+  #title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #note { color: #F2B8A2; font-size: 13px; }
+  #note:empty { display: none; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  #time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  input[type=range] { accent-color: var(--clay); height: 24px; margin: 0; cursor: pointer; }
+  #seek { flex: 1; min-width: 0; }
+  #volume { width: 84px; }
+  button, .upload {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px;
+    font: inherit; font-weight: 500; color: var(--ink); white-space: nowrap; cursor: pointer;
+    background: rgb(245 244 239 / .08); border: 1px solid rgb(245 244 239 / .14); border-radius: 999px;
+  }
+  button:hover:enabled, .upload:hover { background: rgb(245 244 239 / .16); }
+  :disabled { opacity: .45; cursor: default; }
+  :focus-visible, .upload:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #play { width: 44px; height: 44px; padding: 0; background: var(--clay); border: 0; color: #191918; }
+  #play:hover:enabled { background: #E58B6D; }
+  svg { width: 20px; height: 20px; fill: currentColor; }
+  .upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #disco[aria-pressed=true] { color: #191918; border-color: transparent; background: linear-gradient(90deg, #ff7ac6, #ffd166, #6bf5c0, #7ab8ff); }
+
+  body.dragging::after {
+    content: "Drop your MP3"; position: fixed; inset: 14px; display: grid; place-items: center; pointer-events: none;
+    font-size: 28px; font-weight: 600; background: rgb(25 25 24 / .6); border: 2px dashed var(--clay); border-radius: 24px;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas" aria-hidden="true"></canvas>
+
+<main id="bar">
+  <button id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+  <div id="info">
+    <div id="title" aria-live="polite">Upload or drop an MP3 to start</div>
+    <div id="note" role="alert"></div>
+    <div class="row">
+      <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Seek" disabled>
+      <span id="time">0:00 / 0:00</span>
+    </div>
+  </div>
+  <div class="row">
+    <label class="upload">Upload MP3<input id="file" type="file" accept=".mp3,audio/mpeg"></label>
+    <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" title="Volume">
+    <button id="disco" aria-pressed="false">Disco Mode</button>
+  </div>
+</main>
+<audio id="audio"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), g = canvas.getContext('2d'), audio = $('audio');
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+
+/* ---------- Audio ---------- */
+let ctx, analyser, gain, bins = new Uint8Array(1024), url;
+
+function initAudio() {
+  ctx = new AudioContext();
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0.6;
+  // Default -30 dB ceiling clips mastered music, which would hide the beats.
+  analyser.minDecibels = -85;
+  analyser.maxDecibels = -10;
+  gain = ctx.createGain();
+  gain.gain.value = $('volume').value;
+  // Volume sits after the analyser, so turning it down doesn't flatten the visuals.
+  ctx.createMediaElementSource(audio).connect(analyser).connect(gain).connect(ctx.destination);
+}
+
+// The AudioContext is only created here, after a user gesture, to satisfy autoplay policies.
+async function play() {
+  if (!ctx) initAudio();
+  ctx.resume();
+  try {
+    await audio.play();
+    $('note').textContent = '';
+  } catch (e) {
+    if (e.name === 'NotAllowedError') $('note').textContent = 'Your browser blocked autoplay. Press play to start.';
+  }
+}
+
+const trackName = name => name.replace(/\.mp3$/i, '');
+const formatTime = s => Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00';
+
+function setTrack(title, ready) {
+  $('title').textContent = $('title').title = title;
+  $('play').disabled = $('seek').disabled = !ready;
+}
+
+function load(file) {
+  if (!file) return;
+  if (file.type !== 'audio/mpeg' && !/\.mp3$/i.test(file.name)) {
+    $('note').textContent = 'That is not an MP3 file.';
+    return;
+  }
+  const old = url;
+  audio.src = url = URL.createObjectURL(file);
+  if (old) URL.revokeObjectURL(old);
+  $('note').textContent = '';
+  setTrack(trackName(file.name), true);
+  play();
+}
+
+function showTime() {
+  const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+  $('seek').max = duration || 1;
+  $('seek').value = audio.currentTime;
+  $('time').textContent = `${formatTime(audio.currentTime)} / ${formatTime(duration)}`;
+  $('seek').setAttribute('aria-valuetext', $('time').textContent);
+}
+
+function showPlayState() {
+  $('play').setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  $('play').querySelector('path').setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z');
+}
+
+for (const e of ['timeupdate', 'durationchange', 'seeking']) audio.addEventListener(e, showTime);
+for (const e of ['play', 'pause', 'ended', 'emptied']) audio.addEventListener(e, showPlayState);
+audio.addEventListener('error', () => {
+  setTrack('Upload or drop an MP3 to start', false);
+  $('note').textContent = 'That file could not be played. Try another MP3.';
+});
+
+$('play').onclick = () => audio.paused ? play() : audio.pause();
+$('seek').oninput = e => { audio.currentTime = e.target.value; };
+$('volume').oninput = e => { if (gain) gain.gain.value = e.target.value; };
+$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+$('disco').onclick = () => { disco = !disco; $('disco').setAttribute('aria-pressed', disco); };
+
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('dragging');
+  load(e.dataTransfer.files[0]);
+});
+
+/* ---------- Visuals ---------- */
+// Claude starburst, drawn in a 24x24 box.
+const LOGO = new Path2D('m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const BEAT_GAP = 0.34; // seconds; keeps disco pulses under 3 flashes per second
+
+let W = 0, H = 0, last = 0, disco = false, hue = 0;
+let level = 0, bass = 0, bassAvg = 0, beat = 0, sinceBeat = 1, live = 0;
+let logos = [], bars = [];
+
+const color = (h, a = 1) => disco ? `hsl(${h} 95% 64% / ${a})` : `rgb(217 119 87 / ${a})`;
+
+function radial(x, y, r0, r1, stops) {
+  const gradient = g.createRadialGradient(x, y, r0, x, y, r1);
+  for (const [at, c] of stops) gradient.addColorStop(at, c);
+  return gradient;
+}
+
+// Soft halos are pre-rendered per colour: canvas shadowBlur is too slow for this many logos.
+const halos = new Map();
+function halo(c) {
+  if (!halos.has(c)) {
+    const sprite = new OffscreenCanvas(128, 128), s = sprite.getContext('2d');
+    s.fillStyle = radial(64, 64, 0, 64, [[0, c], [1, 'transparent']]);
+    s.fillRect(0, 0, 128, 128);
+    halos.set(c, sprite);
+  }
+  return halos.get(c);
+}
+
+function addLogo(y) {
+  const z = rand(0.25, 1); // depth: near logos are bigger, faster and brighter
+  logos.push({ x: Math.random(), y, z, size: z * rand(24, 58), angle: rand(0, 6.28), spin: rand(-0.7, 0.7), hue: rand(0, 360) });
+}
+
+function resize() {
+  const dpr = devicePixelRatio || 1, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (canvas.width === w && canvas.height === h) return;
+  canvas.width = w;
+  canvas.height = h;
+  W = innerWidth;
+  H = innerHeight;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bars = Array(clamp(Math.floor(W / 13), 24, 128)).fill(0);
+}
+
+function analyse(dt) {
+  if (analyser) analyser.getByteFrequencyData(bins);
+  const mean = (from, to) => { let sum = 0; for (let i = from; i < to; i++) sum += bins[i]; return sum / (to - from) / 255; };
+  level = mean(1, 400);
+  bass = mean(1, 7); // roughly 20-150 Hz
+  sinceBeat += dt;
+  beat *= Math.exp(-dt * 5);
+  if (bass > 0.3 && bass > bassAvg + 0.05 && sinceBeat > BEAT_GAP) {
+    beat = bass;
+    sinceBeat = 0;
+    if (logos.length < baseCount() * 1.8) {
+      for (let i = 0; i < bass * 10; i++) addLogo(rand(-160, -40));
+      logos.sort((a, b) => a.z - b.z);
+    }
+  }
+  bassAvg += (bass - bassAvg) * Math.min(1, dt * 4);
+  live += ((audio.paused ? 0 : 1) - live) * Math.min(1, dt * 4);
+}
+
+const baseCount = () => clamp(Math.round(W * H / 13000), 36, 150);
+
+function drawBackground(t) {
+  g.fillStyle = '#191918';
+  g.fillRect(0, 0, W, H);
+  const size = Math.max(W, H), breathe = 0.05 + 0.015 * Math.sin(t * 0.8);
+  g.fillStyle = radial(W / 2, H, 0, size * 0.8, [[0, color(hue, breathe + level * 0.14 + beat * 0.08 + (disco ? 0.06 : 0))], [1, color(hue, 0)]]);
+  g.fillRect(0, 0, W, H);
+  if (disco && beat > 0.02 && !reducedMotion.matches) {
+    const r = (1 - beat) * size * 0.75 + 1;
+    g.fillStyle = radial(W / 2, H / 2, r * 0.55, r, [[0, color(hue + 60, 0)], [0.6, color(hue + 60, beat * 0.16)], [1, color(hue + 60, 0)]]);
+    g.fillRect(0, 0, W, H);
+  }
+}
+
+function drawLogos(dt) {
+  const base = baseCount();
+  if (logos.length < base) {
+    while (logos.length < base) addLogo(rand(-40, H));
+    logos.sort((a, b) => a.z - b.z);
+  }
+  const calm = reducedMotion.matches ? 0.4 : 1;
+  const speed = (1 + level * 1.2 + beat * 2) * (disco ? 1.35 : 1) * calm;
+  const spin = (1 + beat * 2) * (disco ? 2 : 1) * calm;
+  const glow = Math.min(0.6, level * 0.25 + beat * 0.45 + (disco ? 0.12 : 0));
+  let extra = logos.length - base;
+
+  logos = logos.filter(l => {
+    l.y += (30 + 130 * l.z) * speed * dt;
+    l.angle += l.spin * spin * dt;
+    const size = l.size * (1 + beat * 0.35 * l.z);
+    if (l.y > H + 60) {
+      if (extra-- > 0) return false; // beat-spawned surplus drains off the bottom
+      l.y = -60;
+      l.x = Math.random();
+    }
+    const c = color(Math.round((hue + l.hue) / 15) * 15 % 360);
+    g.save();
+    g.translate(l.x * W, l.y);
+    if (glow > 0.02) {
+      g.globalAlpha = glow * l.z;
+      g.drawImage(halo(c), -size * 1.3, -size * 1.3, size * 2.6, size * 2.6);
+    }
+    g.globalAlpha = 0.15 + 0.8 * l.z;
+    g.rotate(l.angle);
+    g.scale(size / 24, size / 24);
+    g.translate(-12, -12);
+    g.fillStyle = c;
+    g.fill(LOGO);
+    g.restore();
+    return true;
+  });
+}
+
+// Bar i of n on a log scale, 40 Hz to 14 kHz: the loudest bin in its range, interpolated where bars are narrower than a bin.
+function barLevel(data, i, n, binHz) {
+  const at = k => 40 * 350 ** (k / n) / binHz;
+  const lo = at(i), hi = Math.min(at(i + 1), data.length - 1), f = Math.floor(lo);
+  let v = data[f] + (data[f + 1] - data[f]) * (lo - f);
+  for (let b = Math.ceil(lo); b <= hi; b++) v = Math.max(v, data[b]);
+  return v / 255;
+}
+
+function drawEqualizer(t, dt) {
+  const n = bars.length, slot = W / n, w = slot * 0.62, maxH = Math.min(H * 0.38, 340), floor = H - 6;
+  const binHz = (ctx?.sampleRate ?? 48000) / 2048;
+  for (let i = 0; i < n; i++) {
+    const idle = 0.09 + 0.04 * Math.sin(i * 0.16 + t * 1.3) + 0.03 * Math.sin(i * 0.07 - t * 0.8);
+    const target = barLevel(bins, i, n, binHz) ** 1.6 * live + idle * (1 - live);
+    bars[i] += (target - bars[i]) * Math.min(1, dt * (target > bars[i] ? 28 : 9));
+    const h = Math.max(w, bars[i] * maxH), y = floor - h, barHue = hue + i / n * 300;
+    const fade = g.createLinearGradient(0, y, 0, floor);
+    fade.addColorStop(0, color(barHue, 0.95));
+    fade.addColorStop(1, color(barHue, 0.25));
+    g.fillStyle = fade;
+    g.beginPath();
+    g.roundRect(i * slot + (slot - w) / 2, y, w, h, w / 2);
+    g.fill();
+  }
+}
+
+function frame(now) {
+  const t = now / 1000, dt = clamp(t - last, 0, 0.05); // clamp so a hidden tab doesn't jump on return
+  last = t;
+  resize(); // checked per frame: also catches DPI changes that fire no resize event
+  analyse(dt);
+  hue = (hue + dt * (25 + beat * 260)) % 360;
+  drawBackground(t);
+  drawLogos(dt);
+  drawEqualizer(t, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Self-check: open this file with #test and look in the console.
+if (location.hash === '#test') {
+  const flat = new Uint8Array(1024).fill(255);
+  console.assert(trackName('My.Song.MP3') === 'My.Song' && trackName('mp3 mix.mp3') === 'mp3 mix', 'trackName');
+  console.assert(formatTime(0) === '0:00' && formatTime(65.9) === '1:05' && formatTime(NaN) === '0:00', 'formatTime');
+  for (const n of [24, 128]) for (const hz of [44100, 48000, 192000]) for (let i = 0; i < n; i++)
+    console.assert(barLevel(flat, i, n, hz / 2048) === 1, 'barLevel', n, hz, i);
+  console.log('self-check done');
+}
+</script>
+</body>
+</html>
