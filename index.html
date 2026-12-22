@@ -152,6 +152,20 @@ audio.addEventListener('error', () => {
   $('note').textContent = 'That file could not be played. Try another MP3.';
 });
 
+// Discord status, only when the page is opened by discord_rpc.py. Delayed so scrubbing doesn't hit Discord's rate limit.
+let presenceTimer;
+function sendPresence(song) { navigator.sendBeacon('/presence', JSON.stringify(song)); }
+if (location.origin === 'http://127.0.0.1:8777') {
+  for (const e of ['playing', 'pause', 'seeked', 'emptied']) audio.addEventListener(e, () => {
+    clearTimeout(presenceTimer);
+    presenceTimer = setTimeout(() => {
+      const start = Date.now() - audio.currentTime * 1000;
+      sendPresence(audio.paused ? null : { title: $('title').textContent, start, end: start + audio.duration * 1000 });
+    }, 1000);
+  });
+  addEventListener('pagehide', () => sendPresence(null));
+}
+
 $('play').onclick = () => audio.paused ? play() : audio.pause();
 $('seek').oninput = e => { audio.currentTime = e.target.value; };
 $('volume').oninput = e => { if (gain) gain.gain.value = e.target.value; };
