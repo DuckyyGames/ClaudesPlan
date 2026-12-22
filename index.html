@@ -152,18 +152,26 @@ audio.addEventListener('error', () => {
   $('note').textContent = 'That file could not be played. Try another MP3.';
 });
 
-// Discord status, only when the page is opened by discord_rpc.py. Delayed so scrubbing doesn't hit Discord's rate limit.
-let presenceTimer;
-function sendPresence(song) { navigator.sendBeacon('/presence', JSON.stringify(song)); }
-if (location.origin === 'http://127.0.0.1:8777') {
-  for (const e of ['playing', 'pause', 'seeked', 'emptied']) audio.addEventListener(e, () => {
-    clearTimeout(presenceTimer);
-    presenceTimer = setTimeout(() => {
-      const start = Date.now() - audio.currentTime * 1000;
-      sendPresence(audio.paused ? null : { title: $('title').textContent, start, end: start + audio.duration * 1000 });
-    }, 1000);
-  });
-  addEventListener('pagehide', () => sendPresence(null));
+// Discord status through discord_rpc.py, which opens this page with #discord once to turn it on for this browser.
+// Off for everyone else: browsers ask permission before a website may contact a local program.
+function sendPresence(song) {
+  fetch('http://127.0.0.1:8777/presence', { method: 'POST', mode: 'no-cors', body: JSON.stringify(song) }).catch(() => {});
+}
+if (location.origin === 'https://duckyygames.github.io') {
+  if (location.hash === '#discord') localStorage.discord = 'on';
+  const update = () => {
+    const start = Date.now() - audio.currentTime * 1000;
+    sendPresence(audio.paused ? null : { title: $('title').textContent, start, end: start + audio.duration * 1000 });
+  };
+  if (localStorage.discord) {
+    let timer; // delayed so scrubbing doesn't hit Discord's rate limit
+    for (const e of ['playing', 'pause', 'seeked', 'emptied']) audio.addEventListener(e, () => {
+      clearTimeout(timer);
+      timer = setTimeout(update, 1000);
+    });
+    // Browsers block a goodbye message on tab close, so the helper clears the status when these check-ins stop.
+    setInterval(() => { if (!audio.paused) update(); }, 15000);
+  }
 }
 
 $('play').onclick = () => audio.paused ? play() : audio.pause();
