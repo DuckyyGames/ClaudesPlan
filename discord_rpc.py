@@ -28,9 +28,9 @@ def activity(song):
     if not song:
         return None
     times = {k: int(song[k]) for k in ('start', 'end') if song.get(k)}
-    # type 2 is "Listening to"; Discord rejects details outside 2-128 characters.
-    return {'type': 2, 'details': song['title'][:128].ljust(2, '\u200b'), 'timestamps': times,
-            'assets': {'large_image': LOGO, 'large_text': 'Claude Rain'}}
+    # type 2 is "Listening to"; Discord rejects text outside 2-128 characters.
+    return {'type': 2, 'details': 'Vibecode Maxing', 'state': song['title'][:128].ljust(2, '\u200b'),
+            'timestamps': times, 'assets': {'large_image': LOGO}}
 
 
 def show(song):
@@ -72,7 +72,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     if '--test' in sys.argv:
         assert activity(None) is None
-        assert len(activity({'title': 'x'})['details']) == 2 and len(activity({'title': 'x' * 200})['details']) == 128
+        assert len(activity({'title': 'x'})['state']) == 2 and len(activity({'title': 'x' * 200})['state']) == 128
         assert activity({'title': 'Song', 'start': 1.5, 'end': None})['timestamps'] == {'start': 1}
         sys.exit(print('self-check passed'))
     if not CLIENT_ID:
