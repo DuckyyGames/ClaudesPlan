@@ -73,7 +73,7 @@ def show(song):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != '/':
+        if self.path.partition('?')[0] != '/':  # Spotify's login comes back to /?code=...
             return self.send_error(404)
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')

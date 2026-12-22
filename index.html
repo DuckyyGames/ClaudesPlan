@@ -13,7 +13,7 @@
 
   #bar {
     position: fixed; left: 50%; bottom: calc(60px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    width: min(860px, calc(100% - 24px)); padding: 12px 16px;
+    width: min(1120px, calc(100% - 24px)); padding: 12px 16px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
     background: rgb(31 30 29 / .74); border: 1px solid rgb(245 244 239 / .12); border-radius: 20px;
     -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgb(0 0 0 / .4);
@@ -41,6 +41,7 @@
   #play:hover:enabled { background: var(--clay); filter: brightness(1.12); }
   svg { width: 20px; height: 20px; fill: currentColor; }
   .upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  dialog .upload { margin: 0; }
   #tint { width: 40px; height: 40px; padding: 4px; background: none; border: 1px solid rgb(245 244 239 / .14); border-radius: 12px; cursor: pointer; }
   #controls { flex-wrap: wrap; }
   #loop[aria-pressed=true] { color: #191918; background: var(--ink); }
@@ -53,6 +54,28 @@
   dialog label { display: block; margin-bottom: 12px; }
   dialog input { display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 12px; font: inherit; color: var(--ink); background: rgb(245 244 239 / .08); border: 1px solid rgb(245 244 239 / .3); border-radius: 10px; }
   dialog p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+
+  #music { width: min(560px, calc(100% - 24px)); }
+  #music h2 { display: flex; justify-content: space-between; align-items: center; }
+  svg.spotify { width: 96px; height: auto; }
+  #search input { margin: 0; }
+  #music p { margin: 12px 0; }
+  #songs, #saved { height: 50dvh; overflow-y: auto; margin-bottom: 16px; }
+  .song { display: flex; align-items: center; gap: 10px; }
+  .song button:first-child { flex: 1; justify-content: flex-start; gap: 12px; min-width: 0; padding: 6px; text-align: left; white-space: normal; overflow-wrap: anywhere; background: none; border: 0; border-radius: 10px; outline-offset: -2px; }
+  #saved .song + .song { margin-top: 6px; }
+  #customize::backdrop { background: none; } /* so the theme shows behind it while you choose */
+  #themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  #themes button { flex-direction: column; gap: 8px; padding: 14px 6px; border-radius: 14px; }
+  #themes button:hover:enabled { filter: brightness(1.25); }
+  #themes button[aria-pressed=true] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+  #themes svg { width: 32px; height: 32px; }
+  .song img { width: 48px; height: 48px; border-radius: 4px; object-fit: contain; }
+  .song a { padding: 8px; color: var(--ink); font-size: 12px; white-space: nowrap; }
+  small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  #player { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 24px)); text-align: right; }
+  #player iframe { color-scheme: normal; border-radius: 12px; } /* normal: otherwise its corners turn white */
+  #player button { margin-top: 8px; background: #1f1e1d; }
 
   body.dragging::after {
     content: "Drop your MP3"; position: fixed; inset: 14px; display: grid; place-items: center; pointer-events: none;
@@ -74,10 +97,12 @@
     </div>
   </div>
   <div class="row" id="controls">
-    <label class="upload">Upload MP3<input id="file" type="file" accept=".mp3,audio/mpeg"></label>
+    <button id="browse">Browse</button>
+    <button id="libraryOpen">Library</button>
+    <label class="upload">Upload MP3<input id="file" type="file" accept=".mp3,audio/mpeg" multiple></label>
     <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume" title="Volume">
     <button id="loop" aria-pressed="false">Loop</button>
-    <input id="tint" type="color" value="#d97757" autocomplete="off" aria-label="Color" title="Color">
+    <button id="customizeOpen">Customize</button>
     <button id="disco" aria-pressed="false">Disco Mode</button>
     <button id="rpcOpen" hidden>Discord</button>
   </div>
@@ -92,6 +117,36 @@
     <div class="row"><button>Save</button><button type="button" id="rpcCancel">Cancel</button></div>
   </form>
 </dialog>
+<dialog id="music" aria-labelledby="musicTitle" closedby="any">
+  <h2><span id="musicTitle">Browse songs</span> <svg class="spotify" viewBox="0 0 823.46 225.25" aria-label="Spotify" role="img"><path d="m125.52,3.31C65.14.91,14.26,47.91,11.86,108.29c-2.4,60.38,44.61,111.26,104.98,113.66,60.38,2.4,111.26-44.6,113.66-104.98C232.89,56.59,185.89,5.7,125.52,3.31Zm46.18,160.28c-1.36,2.4-4.01,3.6-6.59,3.24-.79-.11-1.58-.37-2.32-.79-14.46-8.23-30.22-13.59-46.84-15.93-16.62-2.34-33.25-1.53-49.42,2.4-3.51.85-7.04-1.3-7.89-4.81-.85-3.51,1.3-7.04,4.81-7.89,17.78-4.32,36.06-5.21,54.32-2.64,18.26,2.57,35.58,8.46,51.49,17.51,3.13,1.79,4.23,5.77,2.45,8.91Zm14.38-28.72c-2.23,4.12-7.39,5.66-11.51,3.43-16.92-9.15-35.24-15.16-54.45-17.86-19.21-2.7-38.47-1.97-57.26,2.16-1.02.22-2.03.26-3.01.12-3.41-.48-6.33-3.02-7.11-6.59-1.01-4.58,1.89-9.11,6.47-10.12,20.77-4.57,42.06-5.38,63.28-2.4,21.21,2.98,41.46,9.62,60.16,19.74,4.13,2.23,5.66,7.38,3.43,11.51Zm15.94-32.38c-2.1,4.04-6.47,6.13-10.73,5.53-1.15-.16-2.28-.52-3.37-1.08-19.7-10.25-40.92-17.02-63.07-20.13-22.15-3.11-44.42-2.45-66.18,1.97-5.66,1.15-11.17-2.51-12.32-8.16-1.15-5.66,2.51-11.17,8.16-12.32,24.1-4.89,48.74-5.62,73.25-2.18,24.51,3.44,47.99,10.94,69.81,22.29,5.12,2.66,7.11,8.97,4.45,14.09Z"/><path d="m318.54,169.81c-18.87,0-35.07-6.53-41.84-13.95-.64-.73-.73-1.13-.73-2.02v-22.09c0-1.05.89-1.45,1.61-.56,8.14,10.16,25.48,18.46,39.67,18.46,11.29,0,18.87-3.06,18.87-13.06,0-5.97-2.82-9.84-18.22-14.19l-8.87-2.5c-20.56-5.8-33.06-12.66-33.06-32.33,0-17.41,16.12-32.73,43.05-32.73,13.22,0,26.36,4.11,33.94,9.76.64.48.89.97.89,1.85v20.08c0,1.37-1.13,1.77-2.18.89-6.13-5.08-17.98-11.93-32.01-11.93s-20.64,6.29-20.64,12.09c0,6.13,4.27,7.82,19.51,12.34l7.58,2.26c23.46,7.01,33.06,16.85,33.06,33.14,0,20.96-17.41,34.51-40.63,34.51Zm164.39-42.09c0-12.82,8.87-22.33,21.37-22.33s21.28,9.51,21.28,22.33-8.87,22.33-21.28,22.33-21.37-9.51-21.37-22.33Zm21.28,42.09c26.04,0,44.18-18.62,44.18-42.09s-18.14-42.09-44.18-42.09-44.1,18.46-44.1,42.09,17.98,42.09,44.1,42.09Zm157.22-89.01v6.77h-13.71c-.73,0-1.13.4-1.13,1.13v16.12c0,.73.4,1.13,1.13,1.13h13.71v60.79c0,.73.4,1.13,1.13,1.13h20.64c.73,0,1.13-.4,1.13-1.13v-60.79h17.66l25.64,55.71-13.79,30.31c-.4.89.08,1.29.89,1.29h22.01c.73,0,1.05-.16,1.37-.89l45.55-103.52c.32-.73-.08-1.29-.89-1.29h-20.64c-.73,0-1.05.16-1.37.89l-20.8,49.99-20.88-49.99c-.32-.73-.64-.89-1.37-.89h-33.38v-5.32c0-8.71,5.89-12.74,13.46-12.74,4.51,0,9.43,2.34,12.9,4.43.81.48,1.37-.08,1.05-.81l-7.26-17.33c-.24-.56-.56-.89-1.13-1.21-3.55-1.85-9.35-3.47-15-3.47-17.09,0-26.93,13.06-26.93,29.67Zm-243,88.52c20.64,0,35.47-17.82,35.47-41.76s-15-41.44-35.64-41.44c-15.32,0-24.19,9.35-29.35,18.7v-16.12c0-.73-.4-1.13-1.13-1.13h-20.24c-.73,0-1.13.4-1.13,1.13v103.44c0,.73.4,1.13,1.13,1.13h20.24c.73,0,1.13-.4,1.13-1.13v-41.36c5.16,9.35,13.87,18.54,29.51,18.54Zm172.21-.32c6.77,0,13.3-1.77,17.17-4.03.56-.32.64-.64.64-1.21v-15.32c0-.81-.4-1.05-1.13-.64-2.34,1.29-5.4,2.34-9.59,2.34-6.61,0-10.8-3.87-10.8-12.42v-31.77h20.16c.73,0,1.13-.4,1.13-1.13v-16.12c0-.73-.4-1.13-1.13-1.13h-20.16v-21.04c0-.89-.56-1.37-1.37-.73l-36.04,28.38c-.48.4-.64.81-.64,1.45v9.19c0,.73.4,1.13,1.13,1.13h14.03v35.15c0,19.03,10.96,27.9,26.61,27.9Zm23.3-105.29c0,7.26,5.64,12.74,13.38,12.74s13.54-5.48,13.54-12.74-5.64-12.74-13.54-12.74-13.38,5.48-13.38,12.74Zm3.14,104.17h20.64c.73,0,1.13-.4,1.13-1.13v-78.04c0-.73-.4-1.13-1.13-1.13h-20.64c-.73,0-1.13.4-1.13,1.13v78.04c0,.73.4,1.13,1.13,1.13Zm-228.65-40.47c3.71-12.42,12.25-21.93,23.86-21.93s18.7,8.38,18.7,22.09-7.66,22.25-18.7,22.25-20.16-10.64-23.86-22.41Z"/><path d="m810.1,92.31c-1.06-1.83-2.53-3.26-4.41-4.3-1.88-1.03-3.98-1.55-6.32-1.55s-4.44.52-6.32,1.55c-1.88,1.04-3.35,2.47-4.41,4.3-1.06,1.83-1.59,3.9-1.59,6.21s.53,4.34,1.59,6.17c1.06,1.83,2.53,3.26,4.41,4.3,1.88,1.04,3.98,1.55,6.32,1.55s4.44-.52,6.32-1.55,3.35-2.47,4.41-4.3c1.06-1.83,1.59-3.88,1.59-6.17s-.53-4.38-1.59-6.21Zm-1.93,11.36c-.86,1.52-2.06,2.7-3.59,3.56-1.53.85-3.27,1.28-5.2,1.28s-3.72-.43-5.25-1.28c-1.53-.85-2.72-2.04-3.57-3.56-.85-1.51-1.27-3.23-1.27-5.15s.42-3.63,1.27-5.13c.85-1.5,2.04-2.68,3.57-3.53,1.53-.85,3.28-1.28,5.25-1.28s3.67.43,5.2,1.28c1.53.85,2.73,2.04,3.59,3.56.86,1.52,1.29,3.23,1.29,5.15s-.43,3.59-1.29,5.11Z"/><path d="m803.56,98.29c.82-.6,1.23-1.4,1.23-2.39s-.4-1.83-1.2-2.43c-.8-.6-1.96-.9-3.48-.9h-5.36v11.2h2.59v-4.45h1.41l3.41,4.45h3.18l-3.73-4.72c.79-.15,1.46-.4,1.96-.77Zm-3.86-.99h-2.36v-2.74h2.45c.73,0,1.29.11,1.68.34.39.23.59.58.59,1.06,0,.45-.21.79-.61,1.01-.41.23-.99.34-1.75.34Z"/></svg></h2>
+  <button id="login">Log in with Spotify</button>
+  <form id="search" class="row">
+    <input type="search" name="q" maxlength="250" required aria-label="Search songs or artists" placeholder="Search songs or artists">
+    <button>Search</button>
+  </form>
+  <p id="found" role="status"></p>
+  <div id="songs"></div>
+  <div class="row">
+    <button id="musicClose">Close</button>
+    <button id="logout">Log out of Spotify</button>
+  </div>
+</dialog>
+<dialog id="library" aria-labelledby="libraryTitle" closedby="any">
+  <h2 id="libraryTitle">Library</h2>
+  <p id="libraryNote" role="status"></p>
+  <div id="saved"></div>
+  <form method="dialog" class="row">
+    <label class="upload">Upload MP3s<input id="add" type="file" accept=".mp3,audio/mpeg" multiple></label>
+    <button>Close</button>
+  </form>
+</dialog>
+<dialog id="customize" aria-labelledby="customizeTitle" closedby="any">
+  <h2 id="customizeTitle">Customize</h2>
+  <div id="themes" role="group" aria-label="Themes"></div>
+  <label>Your own color<input id="tint" type="color" autocomplete="off"></label>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<div id="player" hidden></div>
 <audio id="audio"></audio>
 
 <script>
@@ -121,9 +176,9 @@ function initAudio() {
 async function play() {
   if (!ctx) initAudio();
   ctx.resume();
+  $('note').textContent = '';
   try {
     await audio.play();
-    $('note').textContent = '';
   } catch (e) {
     if (e.name === 'NotAllowedError') $('note').textContent = 'Your browser blocked autoplay. Press play to start.';
   }
@@ -138,15 +193,9 @@ function setTrack(title, ready) {
 }
 
 function load(file) {
-  if (!file) return;
-  if (file.type !== 'audio/mpeg' && !/\.mp3$/i.test(file.name)) {
-    $('note').textContent = 'That is not an MP3 file.';
-    return;
-  }
   const old = url;
   audio.src = url = URL.createObjectURL(file);
   if (old) URL.revokeObjectURL(old);
-  $('note').textContent = '';
   setTrack(trackName(file.name), true);
   play();
 }
@@ -164,6 +213,223 @@ function showPlayState() {
   $('play').querySelector('path').setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z');
 }
 
+/* ---------- Library ---------- */
+const isMp3 = file => file.type === 'audio/mpeg' || /\.mp3$/i.test(file.name);
+const songKey = file => `${file.name}/${file.size}`; // uploading the same file again doesn't save it twice
+
+// Uploaded songs are kept in this browser, on this device only.
+const library = (mode, action) => new Promise((resolve, reject) => {
+  const opening = indexedDB.open('claude-rain', 1);
+  opening.onupgradeneeded = () => opening.result.createObjectStore('songs');
+  opening.onerror = () => reject(opening.error);
+  opening.onsuccess = () => {
+    const db = opening.result, tx = db.transaction('songs', mode), request = action(tx.objectStore('songs'));
+    tx.oncomplete = () => { db.close(); resolve(request.result); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  };
+});
+
+// Returns what to tell the user, or nothing when every file was saved.
+async function addSongs(files) {
+  const songs = files.filter(isMp3);
+  try {
+    for (const file of songs) await library('readwrite', store => store.put({ file, added: Date.now() }, songKey(file)));
+    navigator.storage?.persist().catch(() => {}); // asks the browser not to clear the songs when the disk is nearly full
+  } catch (e) {
+    return e?.name === 'QuotaExceededError' ? 'Not saved: this browser is out of space. Remove some songs from your library first.' : 'This browser could not save to your library.';
+  }
+  if (songs.length < files.length) return files.length === 1 ? 'That is not an MP3 file.' : 'Files that are not MP3s were skipped.';
+}
+
+async function upload(files) {
+  const first = files.find(isMp3);
+  if (first) load(first);
+  const message = await addSongs(files);
+  if (message) $('note').textContent = message;
+}
+
+async function showLibrary(message = '') {
+  let songs = [];
+  try {
+    songs = await library('readonly', store => store.getAll());
+    if (!songs.length) message ||= 'No songs yet. MP3s you upload are saved here.';
+  } catch {
+    message = 'This browser could not open your library.';
+  }
+  $('libraryNote').textContent = message;
+  $('saved').replaceChildren(...songs.sort((a, b) => b.added - a.added).map(({ file }) => {
+    const row = document.createElement('div'), button = document.createElement('button'), remove = document.createElement('button');
+    row.className = 'song';
+    button.textContent = trackName(file.name);
+    button.onclick = () => { $('library').close(); load(file); };
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${button.textContent}`);
+    remove.onclick = async () => {
+      if (!confirm(`Remove "${button.textContent}" from your library?`)) return;
+      try {
+        await library('readwrite', store => store.delete(songKey(file)));
+        await showLibrary();
+      } catch {
+        $('libraryNote').textContent = 'Could not remove that song. Try again.';
+      }
+      $('add').focus();
+    };
+    row.append(button, remove);
+    return row;
+  }));
+}
+
+const addToLibrary = async files => showLibrary(await addSongs(files));
+$('libraryOpen').onclick = () => { $('library').showModal(); showLibrary(); };
+$('add').onchange = e => { addToLibrary([...e.target.files]); e.target.value = ''; };
+
+/* ---------- Spotify ---------- */
+// Public ID of the app at developer.spotify.com/dashboard. The page logs in without a secret (PKCE).
+const SPOTIFY_ID = '';
+const RETURN_TO = location.origin + location.pathname.replace(/index\.html$/, ''); // must be listed in that app's settings
+const randomText = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+
+function showLogin(message = '') {
+  const loggedIn = 'spotify' in localStorage;
+  $('login').hidden = loggedIn;
+  $('search').hidden = $('logout').hidden = !loggedIn;
+  $('found').textContent = message;
+}
+
+async function logIn() {
+  const verifier = randomText(), state = randomText();
+  sessionStorage.spotifyLogin = JSON.stringify({ verifier, state });
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: SPOTIFY_ID, response_type: 'code', redirect_uri: RETURN_TO, state, code_challenge_method: 'S256',
+    code_challenge: btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+', '-').replaceAll('/', '_').replace('=', ''),
+  });
+}
+
+function logOut(message) {
+  delete localStorage.spotify;
+  $('songs').replaceChildren();
+  showLogin(message);
+}
+
+async function getToken(fields) {
+  const reply = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: SPOTIFY_ID, ...fields }) });
+  if (reply.status === 400) return logOut('Please log in to Spotify again.');
+  if (!reply.ok) throw new Error(reply.status);
+  const { access_token, refresh_token = fields.refresh_token, expires_in } = await reply.json();
+  localStorage.spotify = JSON.stringify({ access_token, refresh_token, expires: Date.now() + (expires_in - 60) * 1000 });
+  return access_token;
+}
+
+// Back from Spotify's login page.
+async function finishLogin() {
+  const back = new URLSearchParams(location.search), sent = JSON.parse(sessionStorage.spotifyLogin || '{}');
+  if (!back.has('state') || back.get('state') !== sent.state) return;
+  delete sessionStorage.spotifyLogin;
+  history.replaceState(null, '', location.pathname);
+  $('music').showModal();
+  showLogin('Logging in…');
+  if (!back.has('code')) return showLogin('Spotify login was cancelled.');
+  try {
+    if (await getToken({ grant_type: 'authorization_code', code: back.get('code'), redirect_uri: RETURN_TO, code_verifier: sent.verifier })) showLogin();
+  } catch {
+    showLogin('Could not reach Spotify. Try logging in again.');
+  }
+}
+
+let search = 0;
+async function findSongs(q) {
+  const id = ++search;
+  $('songs').replaceChildren();
+  $('found').textContent = 'Searching…';
+  let songs = [], message = 'Could not reach Spotify. Check your internet and search again.';
+  try {
+    const saved = JSON.parse(localStorage.spotify);
+    const token = Date.now() < saved.expires ? saved.access_token : await getToken({ grant_type: 'refresh_token', refresh_token: saved.refresh_token });
+    if (!token) return;
+    const reply = await fetch('https://api.spotify.com/v1/search?' + new URLSearchParams({ q, type: 'track', limit: 10 }), { headers: { Authorization: `Bearer ${token}` } });
+    if (id !== search) return; // a newer search has started
+    if (reply.status === 401) return logOut('Please log in to Spotify again.');
+    if (reply.status === 403) message = 'Spotify refused. The owner of this app has to add your Spotify account first.';
+    if (reply.status === 429) message = 'Spotify is getting too many searches from this app. Try again later.';
+    if (reply.ok) {
+      songs = (await reply.json()).tracks.items;
+      message = songs.length ? `Results for "${q}"` : 'No songs found. Try another search.';
+    }
+  } catch {}
+  if (id !== search) return;
+  $('found').textContent = message;
+  $('songs').append(...songs.map(track => {
+    const row = document.createElement('div'), button = document.createElement('button'), text = document.createElement('span'),
+      artists = document.createElement('small'), art = new Image(), link = document.createElement('a');
+    row.className = 'song';
+    artists.textContent = track.artists.map(a => a.name).join(', ');
+    text.append(track.name, artists);
+    art.alt = '';
+    if (track.album.images.length) art.src = track.album.images.at(-1).url;
+    button.append(art, text);
+    button.onclick = () => playSpotify(track.uri);
+    link.href = track.external_urls.spotify;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'OPEN SPOTIFY';
+    link.setAttribute('aria-label', `Open ${track.name} on Spotify`);
+    row.append(button, link);
+    return row;
+  }));
+}
+
+// Songs play in Spotify's own player. Its audio is sealed off, so the visuals stay in their idle mode.
+let spotifyApi, player;
+const loadSpotifyApi = () => spotifyApi ??= new Promise((resolve, reject) => {
+  window.onSpotifyIframeApiReady = resolve;
+  const script = document.createElement('script');
+  script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+  script.onerror = () => { spotifyApi = null; script.remove(); reject(); };
+  document.head.append(script);
+});
+
+async function playSpotify(uri) {
+  $('music').close();
+  audio.pause();
+  if (player) {
+    player.loadUri(uri);
+    return player.play();
+  }
+  $('note').textContent = 'Loading Spotify…';
+  try {
+    const api = await loadSpotifyApi();
+    if (player) return playSpotify(uri); // another song was picked while this loaded
+    const spot = document.createElement('div'), close = document.createElement('button');
+    close.textContent = 'Close player';
+    close.onclick = () => { player?.destroy(); player = null; $('player').hidden = true; };
+    $('player').replaceChildren(spot, close);
+    $('player').hidden = false;
+    api.createController(spot, { uri, width: '100%', height: 152 }, controller => {
+      let playing = false;
+      player = controller;
+      player.addListener('ready', () => controller.play());
+      player.addListener('playback_update', e => {
+        if (!e.data.isPaused && !playing) audio.pause(); // only one of them plays at a time
+        playing = !e.data.isPaused;
+      });
+    });
+    $('note').textContent = '';
+  } catch {
+    $('note').textContent = 'Could not load the Spotify player. Check your internet and try again.';
+  }
+}
+
+audio.addEventListener('play', () => player?.pause());
+$('browse').hidden = !SPOTIFY_ID;
+$('browse').onclick = () => { $('music').showModal(); if (!$('songs').children.length) showLogin(); };
+$('login').onclick = logIn;
+$('logout').onclick = () => logOut('Logged out.');
+$('search').onsubmit = e => { e.preventDefault(); findSongs($('search').q.value.trim()); };
+$('musicClose').onclick = () => $('music').close();
+finishLogin();
+
+/* ---------- Controls ---------- */
 for (const e of ['timeupdate', 'durationchange', 'seeking']) audio.addEventListener(e, showTime);
 for (const e of ['play', 'pause', 'ended', 'emptied']) audio.addEventListener(e, showPlayState);
 audio.addEventListener('error', () => {
@@ -211,13 +477,10 @@ if (['http://127.0.0.1:8777', 'https://duckyygames.github.io'].includes(location
 $('play').onclick = () => audio.paused ? play() : audio.pause();
 $('seek').oninput = e => { audio.currentTime = e.target.value; };
 $('volume').oninput = e => { if (gain) gain.gain.value = e.target.value; };
-$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+$('file').onchange = e => { upload([...e.target.files]); e.target.value = ''; };
 $('loop').onclick = () => { audio.loop = !audio.loop; $('loop').setAttribute('aria-pressed', audio.loop); };
-$('tint').oninput = e => {
-  tint = e.target.value.match(/\w\w/g).map(h => parseInt(h, 16)).join(' ');
-  halos.clear();
-  document.documentElement.style.setProperty('--clay', e.target.value);
-};
+$('customizeOpen').onclick = () => $('customize').showModal();
+$('tint').oninput = e => { localStorage.tint = e.target.value; showTheme(); };
 $('disco').onclick = () => { disco = !disco; $('disco').setAttribute('aria-pressed', disco); };
 
 // Space plays/pauses, but a control reached with Tab keeps its own Space action.
@@ -226,7 +489,7 @@ let tabbed = false;
 addEventListener('pointerdown', () => { tabbed = false; });
 addEventListener('keydown', e => {
   if (e.code === 'Tab') tabbed = true;
-  if (e.code !== 'Space' || $('rpc').open || tabbed && e.target.matches('button, [type=file], [type=color]')) return;
+  if (e.code !== 'Space' || document.querySelector('dialog[open]') || tabbed && e.target.matches('button, [type=file], [type=color]')) return;
   e.preventDefault();
   if (!tabbed) e.target.blur();
   if (!e.repeat) $('play').click();
@@ -237,22 +500,33 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classLi
 addEventListener('drop', e => {
   e.preventDefault();
   document.body.classList.remove('dragging');
-  load(e.dataTransfer.files[0]);
+  ($('library').open ? addToLibrary : upload)([...e.dataTransfer.files]);
 });
 
 /* ---------- Visuals ---------- */
 // Claude starburst, drawn in a 24x24 box.
 const LOGO_PATH = 'm4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z';
-const LOGO = new Path2D(LOGO_PATH);
+// Shapes are drawn in the same 24x24 box. sway: sideways drift in pixels. rise: goes up instead of down. upright: doesn't spin.
+const THEMES = {
+  Claude: { bg: '#191918', colors: ['#d97757'], shape: LOGO_PATH },
+  Sakura: { bg: '#2a1620', colors: ['#ffb7c5', '#ff8fab', '#ffe3ea'], sway: 40, shape: 'M12 23C4 17 3 8 9 1.5L12 5l3-3.5C21 8 20 17 12 23Z' },
+  Radioactive: { bg: '#0a1206', colors: ['#39ff14', '#c6ff00'], shape: 'M13.8 15.12 17.5 21.53A11 11 0 0 1 6.5 21.53L10.2 15.12A3.6 3.6 0 0 0 13.8 15.12ZM8.4 12H1A11 11 0 0 1 6.5 2.47L10.2 8.88A3.6 3.6 0 0 0 8.4 12ZM13.8 8.88 17.5 2.47A11 11 0 0 1 23 12H15.6A3.6 3.6 0 0 0 13.8 8.88ZM12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8Z' },
+  Ocean: { bg: '#04202e', colors: ['#38bdf8', '#67e8f9', '#2dd4bf'], sway: 20, rise: true, upright: true, shape: 'M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22Zm0 1.6a9.4 9.4 0 1 1 0 18.8 9.4 9.4 0 1 1 0-18.8ZM6 10a6.5 6.5 0 0 1 4-4.5l.5 1.4A5 5 0 0 0 7.5 10.4Z' },
+  Inferno: { bg: '#1c0805', colors: ['#ff7a18', '#ffc145', '#ff3d2e'], sway: 12, rise: true, upright: true, shape: 'M12 1c1 5 7 8 7 14a7 7 0 0 1-14 0c0-3 1.5-5 3-6.5 0 2 1 3 2 3.5C10 8 10 4 12 1Z' },
+  Frost: { bg: '#0e1a2b', colors: ['#a5d8ff', '#e6f4ff'], sway: 25, shape: 'M11.3 7.4 8.7 4.8 9.7 3.8 11.3 5.4 11.3 1 12.7 1 12.7 5.4 14.3 3.8 15.3 4.8 12.7 7.4 12.7 10.8 15.6 9.1 16.6 5.5 18 5.9 17.4 8.1 21.2 5.9 21.9 7.1 18.1 9.3 20.3 9.9 19.9 11.3 16.3 10.3 13.4 12 16.3 13.7 19.9 12.7 20.3 14.1 18.1 14.7 21.9 16.9 21.2 18.1 17.4 15.9 18 18.1 16.6 18.5 15.6 14.9 12.7 13.2 12.7 16.6 15.3 19.2 14.3 20.2 12.7 18.6 12.7 23 11.3 23 11.3 18.6 9.7 20.2 8.7 19.2 11.3 16.6 11.3 13.2 8.4 14.9 7.4 18.5 6 18.1 6.6 15.9 2.8 18.1 2.1 16.9 5.9 14.7 3.7 14.1 4.1 12.7 7.7 13.7 10.6 12 7.7 10.3 4.1 11.3 3.7 9.9 5.9 9.3 2.1 7.1 2.8 5.9 6.6 8.1 6 5.9 7.4 5.5 8.4 9.1 11.3 10.8Z' },
+  Galaxy: { bg: '#0e0820', colors: ['#c4a1ff', '#ff9de2', '#8ec5ff'], shape: 'M12 0C13 8 16 11 24 12 16 13 13 16 12 24 11 16 8 13 0 12 8 11 11 8 12 0Z' },
+  Thunder: { bg: '#12151f', colors: ['#ffe14d', '#9db4ff'], upright: true, shape: 'M14 1 4 14h6l-1 9L20 9h-7z' },
+};
 $('icon').href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23D97757' d='${LOGO_PATH}'/></svg>`;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const BEAT_GAP = 0.34; // seconds; keeps disco pulses under 3 flashes per second
 
-let W = 0, H = 0, last = 0, disco = false, hue = 0, tint = '217 119 87';
+let W = 0, H = 0, last = 0, disco = false, hue = 0, theme, shape, palette;
 let level = 0, bass = 0, bassAvg = 0, beat = 0, sinceBeat = 1, live = 0;
 let logos = [], bars = [];
 
-const color = (h, a = 1) => disco ? `hsl(${h} 95% 64% / ${a})` : `rgb(${tint} / ${a})`;
+const rgb = hex => hex.match(/\w\w/g).map(h => parseInt(h, 16)).join(' ');
+const color = (h, a = 1, pick = 0) => disco ? `hsl(${h} 95% 64% / ${a})` : `rgb(${palette[pick % palette.length]} / ${a})`;
 
 function radial(x, y, r0, r1, stops) {
   const gradient = g.createRadialGradient(x, y, r0, x, y, r1);
@@ -272,9 +546,31 @@ function halo(c) {
   return halos.get(c);
 }
 
+// The theme and your own color, if you picked one, are remembered in this browser.
+function showTheme() {
+  const name = Object.hasOwn(THEMES, localStorage.theme) ? localStorage.theme : 'Claude';
+  theme = THEMES[name];
+  shape = new Path2D(theme.shape);
+  const colors = localStorage.tint ? [localStorage.tint] : theme.colors;
+  palette = colors.map(rgb);
+  halos.clear();
+  $('tint').value = colors[0];
+  document.documentElement.style.setProperty('--clay', colors[0]);
+  for (const button of $('themes').children) button.setAttribute('aria-pressed', button.textContent === name);
+}
+for (const [name, { bg, colors, shape }] of Object.entries(THEMES)) {
+  const button = document.createElement('button');
+  button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${shape}"/></svg>${name}`;
+  button.style.background = bg;
+  button.style.color = colors[0];
+  button.onclick = () => { localStorage.theme = name; delete localStorage.tint; showTheme(); };
+  $('themes').append(button);
+}
+showTheme();
+
 function addLogo(y) {
   const z = rand(0.25, 1); // depth: near logos are bigger, faster and brighter
-  logos.push({ x: Math.random(), y, z, size: z * rand(24, 58), angle: rand(0, 6.28), spin: rand(-0.7, 0.7), hue: rand(0, 360) });
+  logos.push({ x: Math.random(), y, z, size: z * rand(24, 58), angle: rand(0, 6.28), spin: rand(-0.7, 0.7), hue: rand(0, 360), pick: Math.floor(rand(0, 6)) });
 }
 
 function resize() {
@@ -310,7 +606,7 @@ function analyse(dt) {
 const baseCount = () => clamp(Math.round(W * H / 13000), 36, 150);
 
 function drawBackground(t) {
-  g.fillStyle = '#191918';
+  g.fillStyle = theme.bg;
   g.fillRect(0, 0, W, H);
   const size = Math.max(W, H), breathe = 0.05 + 0.015 * Math.sin(t * 0.8);
   g.fillStyle = radial(W / 2, H, 0, size * 0.8, [[0, color(hue, breathe + level * 0.14 + beat * 0.08 + (disco ? 0.06 : 0))], [1, color(hue, 0)]]);
@@ -343,19 +639,19 @@ function drawLogos(dt) {
       l.y = -60;
       l.x = Math.random();
     }
-    const c = color(Math.round((hue + l.hue) / 15) * 15 % 360);
+    const c = color(Math.round((hue + l.hue) / 15) * 15 % 360, 1, l.pick);
     g.save();
-    g.translate(l.x * W, l.y);
+    g.translate(l.x * W + Math.sin(last * 1.2 + l.hue) * (theme.sway ?? 0) * calm, theme.rise ? H - l.y : l.y);
     if (glow > 0.02) {
       g.globalAlpha = glow * l.z;
       g.drawImage(halo(c), -size * 1.3, -size * 1.3, size * 2.6, size * 2.6);
     }
     g.globalAlpha = 0.15 + 0.8 * l.z;
-    g.rotate(l.angle);
+    if (!theme.upright) g.rotate(l.angle);
     g.scale(size / 24, size / 24);
     g.translate(-12, -12);
     g.fillStyle = c;
-    g.fill(LOGO);
+    g.fill(shape);
     g.restore();
     return true;
   });
@@ -380,7 +676,7 @@ function drawEqualizer(t, dt) {
     const h = Math.max(w, bars[i] * maxH), y = floor - h, barHue = hue + i / n * 300;
     const fade = g.createLinearGradient(0, y, 0, floor);
     fade.addColorStop(0, color(barHue, 0.95));
-    fade.addColorStop(1, color(barHue, 0.25));
+    fade.addColorStop(1, color(barHue, 0.25, 1));
     g.fillStyle = fade;
     g.beginPath();
     g.roundRect(i * slot + (slot - w) / 2, y, w, h, w / 2);
@@ -408,6 +704,10 @@ if (location.hash === '#test') {
   console.assert(formatTime(0) === '0:00' && formatTime(65.9) === '1:05' && formatTime(NaN) === '0:00', 'formatTime');
   for (const n of [24, 128]) for (const hz of [44100, 48000, 192000]) for (let i = 0; i < n; i++)
     console.assert(barLevel(flat, i, n, hz / 2048) === 1, 'barLevel', n, hz, i);
+  console.assert(isMp3({ name: 'a.MP3', type: '' }) && !isMp3({ name: 'mp3.wav', type: 'audio/wav' }), 'isMp3');
+  console.assert(rgb('#d97757') === '217 119 87', 'rgb');
+  library('readwrite', store => (store.put('ok', 'self-check'), store.get('self-check'), store.delete('self-check'), store.get('self-check')))
+    .then(left => console.assert(left === undefined, 'library'), e => console.assert(false, 'library', e));
   console.log('self-check done');
 }
 </script>
