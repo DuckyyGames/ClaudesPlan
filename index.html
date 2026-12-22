@@ -46,6 +46,14 @@
   #loop[aria-pressed=true] { color: #191918; background: var(--ink); }
   #disco[aria-pressed=true] { color: #191918; border-color: transparent; background: linear-gradient(90deg, #ff7ac6, #ffd166, #6bf5c0, #7ab8ff); }
 
+  [hidden] { display: none !important; }
+  dialog { width: min(420px, calc(100% - 24px)); padding: 20px; color: var(--ink); background: #1f1e1d; border: 1px solid rgb(245 244 239 / .14); border-radius: 20px; }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  dialog label { display: block; margin-bottom: 12px; }
+  dialog input { display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 12px; font: inherit; color: var(--ink); background: rgb(245 244 239 / .08); border: 1px solid rgb(245 244 239 / .3); border-radius: 10px; }
+  dialog p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+
   body.dragging::after {
     content: "Drop your MP3"; position: fixed; inset: 14px; display: grid; place-items: center; pointer-events: none;
     font-size: 28px; font-weight: 600; background: rgb(25 25 24 / .6); border: 2px dashed var(--clay); border-radius: 24px;
@@ -71,8 +79,19 @@
     <button id="loop" aria-pressed="false">Loop</button>
     <input id="tint" type="color" value="#d97757" autocomplete="off" aria-label="Color" title="Color">
     <button id="disco" aria-pressed="false">Disco Mode</button>
+    <button id="rpcOpen" hidden>Discord</button>
   </div>
 </main>
+<dialog id="rpc" aria-labelledby="rpcTitle">
+  <form method="dialog">
+    <h2 id="rpcTitle">Discord status</h2>
+    <label>Listening to<input name="name" maxlength="128" placeholder="ClaudeRainRPC"></label>
+    <label>Top line<input name="top" maxlength="128" placeholder="Vibecode Maxing"></label>
+    <label>Picture link<input name="image" type="url" pattern="https://.+" title="A link starting with https://" maxlength="256" placeholder="Claude logo"></label>
+    <p>The song name shows under the top line. Leave a box empty to use the default.</p>
+    <div class="row"><button>Save</button><button type="button" id="rpcCancel">Cancel</button></div>
+  </form>
+</dialog>
 <audio id="audio"></audio>
 
 <script>
@@ -157,11 +176,13 @@ audio.addEventListener('error', () => {
 function sendPresence(song) {
   fetch('http://127.0.0.1:8777/presence', { method: 'POST', mode: 'no-cors', body: JSON.stringify(song) }).catch(() => {});
 }
-if (location.origin === 'https://duckyygames.github.io') {
+if (['http://127.0.0.1:8777', 'https://duckyygames.github.io'].includes(location.origin)) {
   if (location.hash === '#discord') localStorage.discord = 'on';
+  const form = $('rpc').querySelector('form');
+  let custom = JSON.parse(localStorage.rpc || '{}');
   const update = () => {
     const start = Date.now() - audio.currentTime * 1000;
-    sendPresence(audio.paused ? null : { title: $('title').textContent, start, end: start + audio.duration * 1000 });
+    sendPresence(audio.paused ? null : { ...custom, title: $('title').textContent, start, end: start + audio.duration * 1000 });
   };
   if (localStorage.discord) {
     let timer; // delayed so scrubbing doesn't hit Discord's rate limit
@@ -171,6 +192,19 @@ if (location.origin === 'https://duckyygames.github.io') {
     });
     // Browsers block a goodbye message on tab close, so the helper clears the status when these check-ins stop.
     setInterval(() => { if (!audio.paused) update(); }, 15000);
+
+    $('rpcOpen').hidden = false;
+    $('rpcOpen').onclick = () => {
+      form.reset();
+      for (const key in custom) form.elements[key].value = custom[key];
+      $('rpc').showModal();
+    };
+    $('rpcCancel').onclick = () => $('rpc').close();
+    form.onsubmit = () => {
+      custom = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+      localStorage.rpc = JSON.stringify(custom);
+      if (!audio.paused) update();
+    };
   }
 }
 
@@ -192,7 +226,7 @@ let tabbed = false;
 addEventListener('pointerdown', () => { tabbed = false; });
 addEventListener('keydown', e => {
   if (e.code === 'Tab') tabbed = true;
-  if (e.code !== 'Space' || tabbed && e.target.matches('button, [type=file], [type=color]')) return;
+  if (e.code !== 'Space' || $('rpc').open || tabbed && e.target.matches('button, [type=file], [type=color]')) return;
   e.preventDefault();
   if (!tabbed) e.target.blur();
   if (!e.repeat) $('play').click();
